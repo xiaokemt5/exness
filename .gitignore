@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+*.db
+venv/
+.venv/
+dist/
+build/
+installer_output/
+*.zip
+user_settings.json
+.claude/

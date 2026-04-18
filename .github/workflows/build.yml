@@ -1,0 +1,46 @@
+name: Build GridBot Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # 允许手动触发
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装依赖
+        run: |
+          pip install pyinstaller MetaTrader5 requests customtkinter
+
+      - name: PyInstaller 打包
+        working-directory: grid_bot
+        run: |
+          pyinstaller GridBot.spec --clean --noconfirm
+
+      - name: 整理发布文件
+        working-directory: grid_bot
+        run: |
+          mkdir release
+          copy dist\GridBot.exe release\GridBot.exe
+          echo [使用说明] > release\README.txt
+          echo 1. 双击 GridBot.exe 启动 >> release\README.txt
+          echo 2. 输入序列号并点击验证 >> release\README.txt
+          echo 3. 填写 MT5 账号密码和服务器 >> release\README.txt
+          echo 4. 点击启动 >> release\README.txt
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: GridBot-Windows
+          path: grid_bot/release/
+          retention-days: 30

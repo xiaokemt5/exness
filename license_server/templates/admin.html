@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grid Bot 授权管理</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f0f2f5; color: #333; }
+  .navbar { background: #1a1a2e; color: #fff; padding: 14px 32px; display: flex; justify-content: space-between; align-items: center; }
+  .navbar a { color: #aaa; text-decoration: none; font-size: 14px; }
+  .navbar a:hover { color: #fff; }
+  .container { max-width: 1100px; margin: 32px auto; padding: 0 16px; }
+  .card { background: #fff; border-radius: 8px; padding: 24px; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+  h2 { margin-bottom: 20px; font-size: 20px; }
+  /* 表单 */
+  .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  input, select { padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; }
+  input:focus, select:focus { outline: none; border-color: #4f8ef7; }
+  .btn { padding: 8px 18px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  .btn-primary { background: #4f8ef7; color: #fff; }
+  .btn-primary:hover { background: #3a7be0; }
+  .btn-danger  { background: #ff4d4f; color: #fff; }
+  .btn-danger:hover  { background: #d9363e; }
+  .btn-success { background: #52c41a; color: #fff; }
+  .btn-success:hover { background: #389e0d; }
+  .btn-warn   { background: #faad14; color: #fff; }
+  .btn-warn:hover   { background: #d48806; }
+  .btn-sm { padding: 4px 10px; font-size: 12px; }
+  /* 表格 */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #f0f0f0; }
+  th { background: #fafafa; font-weight: 600; }
+  tr:hover td { background: #fafffe; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+  .badge-ok      { background: #f6ffed; color: #52c41a; border: 1px solid #b7eb8f; }
+  .badge-expired { background: #fff1f0; color: #ff4d4f; border: 1px solid #ffa39e; }
+  .badge-off     { background: #f5f5f5; color: #999;    border: 1px solid #d9d9d9; }
+  .key-box { font-family: monospace; font-size: 12px; background: #f5f5f5; padding: 2px 6px; border-radius: 4px; letter-spacing: .5px; }
+  /* 登录 */
+  .login-wrap { max-width: 360px; margin: 80px auto; }
+  .login-wrap h2 { text-align: center; margin-bottom: 24px; }
+  .login-wrap input { width: 100%; margin-bottom: 12px; }
+  .login-wrap .btn { width: 100%; }
+  .error { color: #ff4d4f; font-size: 13px; margin-bottom: 10px; }
+  /* inline form */
+  .inline-form { display: inline; }
+  .inline-form input[type=number] { width: 54px; }
+</style>
+</head>
+<body>
+
+{% if page == "login" %}
+<div class="login-wrap">
+  <div class="card">
+    <h2>Grid Bot 管理后台</h2>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <form method="post" action="/admin/login">
+      <input type="text"     name="username" placeholder="管理员账号" required autofocus>
+      <input type="password" name="password" placeholder="密码" required>
+      <button class="btn btn-primary" type="submit">登录</button>
+    </form>
+  </div>
+</div>
+
+{% elif page == "users" %}
+<nav class="navbar">
+  <span>Grid Bot 授权管理</span>
+  <a href="/admin/logout">退出登录</a>
+</nav>
+<div class="container">
+  <!-- 新增用户 -->
+  <div class="card" style="margin-bottom:20px">
+    <h2>新增用户</h2>
+    <form method="post" action="/admin/users/create" class="form-row">
+      <input type="text"   name="name"   placeholder="姓名/昵称" required>
+      <input type="email"  name="email"  placeholder="邮箱"       required>
+      <select name="months">
+        <option value="1">1 个月</option>
+        <option value="3">3 个月</option>
+        <option value="6">6 个月</option>
+        <option value="12">12 个月</option>
+      </select>
+      <button class="btn btn-primary" type="submit">创建并生成 License Key</button>
+    </form>
+  </div>
+
+  <!-- 用户列表 -->
+  <div class="card">
+    <h2>用户列表（共 {{ users | length }} 人）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>姓名</th><th>邮箱</th><th>License Key</th>
+          <th>到期时间 (UTC)</th><th>状态</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for u in users %}
+      {% set expired = now > u.expires_at %}
+      <tr>
+        <td>{{ u.name }}</td>
+        <td>{{ u.email }}</td>
+        <td><span class="key-box">{{ u.license_key }}</span></td>
+        <td>{{ u.expires_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td>
+          {% if not u.is_active %}
+            <span class="badge badge-off">已禁用</span>
+          {% elif expired %}
+            <span class="badge badge-expired">已到期</span>
+          {% else %}
+            <span class="badge badge-ok">正常</span>
+          {% endif %}
+        </td>
+        <td style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <!-- 续费 -->
+          <form method="post" action="/admin/users/{{ u.id }}/extend" class="inline-form" style="display:flex;gap:4px">
+            <input type="number" name="months" value="1" min="1" max="24">
+            <button class="btn btn-warn btn-sm" type="submit">续费</button>
+          </form>
+          <!-- 启用/禁用 -->
+          {% if u.is_active %}
+          <form method="post" action="/admin/users/{{ u.id }}/disable" class="inline-form">
+            <button class="btn btn-sm" style="background:#d9d9d9" type="submit">禁用</button>
+          </form>
+          {% else %}
+          <form method="post" action="/admin/users/{{ u.id }}/enable" class="inline-form">
+            <button class="btn btn-success btn-sm" type="submit">启用</button>
+          </form>
+          {% endif %}
+          <!-- 删除 -->
+          <form method="post" action="/admin/users/{{ u.id }}/delete" class="inline-form"
+                onsubmit="return confirm('确认删除 {{ u.name }}？')">
+            <button class="btn btn-danger btn-sm" type="submit">删除</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" style="text-align:center;color:#aaa;padding:32px">暂无用户</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+</body>
+</html>
